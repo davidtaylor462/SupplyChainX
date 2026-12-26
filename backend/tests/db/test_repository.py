@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from supplychainx.data.generate import AS_OF, DEMO
 from supplychainx.db import models as m
 from supplychainx.db.repository import OrderNotOpen, UnknownReference, load_lead_slips, load_planning_input
-from supplychainx.domain import Disruption
+from supplychainx.domain import Disruption, SupplierOffer
 from supplychainx.evidence import DbEvidenceStore, MemoryEvidenceStore
 from supplychainx.forecasting.model import ForecastModel
 
@@ -80,3 +80,31 @@ def test_evidence_round_trip(seeded: Session) -> None:
         assert [e.id for e in store.list("run-1")] == [first, second]
         with pytest.raises(KeyError):
             store.get("ev-nope")
+
+
+def add_order(session: Session, po_id: str, offer: SupplierOffer, qty: int, **fields: str) -> None:
+    session.add(m.PurchaseOrder(id=po_id, supplier_id=offer.supplier_id, order_date=AS_OF,
+                                due_date=AS_OF, **fields))
+    session.flush()
+    session.add(m.PurchaseOrderLine(po_id=po_id, product_id=offer.product_id, warehouse_id="WH-1",
+                                    qty=qty, unit_price_cents=offer.unit_price_cents))
+    session.flush()
+
+
+def test_open_recovery_orders_use_up_supplier_capacity(
+    seeded: Session, forecast_model: ForecastModel
+) -> None:
+    def capacity(offer: SupplierOffer) -> int:
+        inp = load_planning_input(seeded, DEMO, forecast_model)
+        return next(o.capacity_units for o in inp.offers
+                    if (o.supplier_id, o.product_id) == (offer.supplier_id, offer.product_id))
+
+    offer = load_planning_input(seeded, DEMO, forecast_model).offers[0]
+    full = offer.capacity_units
+    add_order(seeded, "PO-900001", offer, 7, kind="recovery", status="open")
+    assert capacity(offer) == full - 7
+    add_order(seeded, "PO-900002", offer, 5, kind="regular", status="open")
+    add_order(seeded, "PO-900003", offer, 5, kind="recovery", status="received")
+    assert capacity(offer) == full - 7
+    add_order(seeded, "PO-900004", offer, full, kind="recovery", status="open")
+    assert capacity(offer) == 0

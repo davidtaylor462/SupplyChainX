@@ -6,14 +6,14 @@ import {
 export function StrategyTable({ strategies, recommended, target }: {
   strategies: StrategyOption[]; recommended: StrategyName | null; target: number;
 }) {
-  const wait = strategies.find((s) => s.plan.strategy === "wait")?.sim?.cost_p50_cents;
+  const wait = strategies.find((s) => s.plan.strategy === "wait")?.sim?.cost_mean_cents;
   return (
     <div className="table-scroll">
       <table>
         <thead>
           <tr>
             <th scope="col">Strategy</th>
-            <th scope="col" className="num">Net cost</th>
+            <th scope="col" className="num">Average net cost</th>
             <th scope="col" className="num">Compared with waiting</th>
             <th scope="col" className="num">Units lost</th>
             <th scope="col" className="num">Worst service</th>
@@ -33,9 +33,9 @@ export function StrategyTable({ strategies, recommended, target }: {
                   {missesTarget(option, target) && <span className="tag warn">Misses target</span>}
                   {blocked && <span className="tag bad">{blocked}</span>}
                 </th>
-                <td className="num">{sim ? money(sim.cost_p50_cents) : "none"}</td>
+                <td className="num">{sim ? money(sim.cost_mean_cents) : "none"}</td>
                 <td className="num">
-                  {!sim ? "none" : plan.strategy === "wait" ? "baseline" : versusWait(sim.cost_p50_cents, wait)}
+                  {!sim ? "none" : plan.strategy === "wait" ? "baseline" : versusWait(sim.cost_mean_cents, wait)}
                 </td>
                 <td className="num">{sim ? units(sim.lost_units_mean) : "none"}</td>
                 <td className="num">{worst === null ? "none" : percent(worst)}</td>
@@ -46,8 +46,9 @@ export function StrategyTable({ strategies, recommended, target }: {
         </tbody>
       </table>
       <p className="hint">
-        Net cost is spending, holding and lost sales, less the value of stock left at the end. It is
-        negative when that stock is worth more, so compare strategies by the difference.
+        Net cost is spending, holding and lost sales, less the value of stock left at the end, averaged
+        over the simulated runs. It is negative when that stock is worth more, so compare strategies by
+        the difference.
       </p>
     </div>
   );

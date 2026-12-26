@@ -51,6 +51,18 @@ def load_lead_slips(session: Session) -> dict[str, list[int]]:
     return slips
 
 
+def load_ordered_capacity(session: Session) -> dict[tuple[str, str], int]:
+    """Units already on open recovery orders, per supplier and product. They use up its capacity."""
+    rows = session.execute(
+        select(m.PurchaseOrder.supplier_id, m.PurchaseOrderLine.product_id,
+               func.sum(m.PurchaseOrderLine.qty))
+        .join(m.PurchaseOrderLine, m.PurchaseOrderLine.po_id == m.PurchaseOrder.id)
+        .where(m.PurchaseOrder.kind == "recovery", m.PurchaseOrder.status == "open")
+        .group_by(m.PurchaseOrder.supplier_id, m.PurchaseOrderLine.product_id)
+    )
+    return {(supplier, product): int(qty) for supplier, product, qty in rows}
+
+
 def check_disruption(session: Session, disruption: Disruption) -> None:
     if session.get(m.Supplier, disruption.supplier_id) is None:
         raise UnknownReference("supplier_id", disruption.supplier_id)
@@ -119,6 +131,7 @@ def load_planning_input(
     ).all())
 
     demand = model.forecast(load_history(session, product_ids), horizon)
+    ordered = load_ordered_capacity(session)
     booked_rows = session.execute(
         select(m.CustomerOrderLine, m.CustomerOrder)
         .join(m.CustomerOrder, m.CustomerOrder.id == m.CustomerOrderLine.order_id)
@@ -143,7 +156,8 @@ def load_planning_input(
         offers=[
             SupplierOffer(
                 supplier_id=o.supplier_id, product_id=o.product_id, unit_price_cents=o.unit_price_cents,
-                capacity_units=o.capacity_units, min_order_qty=o.min_order_qty,
+                capacity_units=max(o.capacity_units - ordered.get((o.supplier_id, o.product_id), 0), 0),
+                min_order_qty=o.min_order_qty,
                 lead_time_days=o.lead_time_days,
             )
             for o in session.scalars(

@@ -19,6 +19,10 @@ def test_demo_analysis(seeded: Session, forecast_model: ForecastModel) -> None:
     assert outcome.recommendation.strategy is not None
     table = format_table(outcome)
     assert all(p.strategy.value in table for p in outcome.plans)
+    skewed = [s.model_copy(update={"cost_mean_cents": 100_000 * (i + 1), "cost_p50_cents": 0})
+              for i, s in enumerate(outcome.sims)]
+    table = format_table(outcome.model_copy(update={"sims": skewed}))
+    assert "+3,000" in table  # combined against waiting, on average cost
 
 
 def test_init_env_writes_private_secrets_once(tmp_path, monkeypatch) -> None:

@@ -61,3 +61,13 @@ def test_critic_sees_figures_and_can_run_the_checker() -> None:
     assert json.loads(tool_result) == {"violations": []}
     sent = client.requests[0]["messages"][0]["content"]
     assert "lost_units" in sent and "reason" not in sent
+
+
+def test_critic_sees_each_transfer_the_constraints_and_safety_stock() -> None:
+    inp = tiny_input(safety_stock=[Stock(product_id="P1", warehouse_id="WH-2", qty=10)])
+    plan = solve(inp, Strategy.TRANSFER, CostConfig())
+    bundle = CriticBundle.build(inp, [plan], [], {})
+    assert plan.transfers
+    assert bundle.plans[0]["transfers"] == [t.model_dump(mode="json") for t in plan.transfers]
+    assert bundle.plans[0]["constraints"] == plan.constraints
+    assert bundle.situation["safety_stock"] == {"P1|WH-2": 10}

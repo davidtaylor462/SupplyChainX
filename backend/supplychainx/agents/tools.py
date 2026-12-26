@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from supplychainx.db import models as m
+from supplychainx.db.repository import load_ordered_capacity
 from supplychainx.evidence import EvidenceStore, Sessions
 
 
@@ -69,7 +70,7 @@ class ReadTools:
 
         @beta_tool
         def price_and_capacity(supplier_id: str) -> str:
-            """Prices, capacity, minimum orders and lead times a supplier offers.
+            """Prices, remaining capacity, minimum orders and lead times a supplier offers.
 
             Args:
                 supplier_id: for example SUP-07.
@@ -81,9 +82,11 @@ class ReadTools:
                     .where(m.SupplierProduct.supplier_id == supplier_id)
                     .order_by(m.SupplierProduct.product_id)
                 ).all()
+                ordered = load_ordered_capacity(s)
                 return {"supplier_id": supplier_id, "offers": [
                     {"product_id": o.product_id, "unit_price_cents": o.unit_price_cents,
-                     "usual_price_cents": usual, "capacity_units": o.capacity_units,
+                     "usual_price_cents": usual,
+                     "capacity_units": max(o.capacity_units - ordered.get((supplier_id, o.product_id), 0), 0),
                      "min_order_qty": o.min_order_qty, "lead_time_days": o.lead_time_days}
                     for o, usual in rows
                 ]}

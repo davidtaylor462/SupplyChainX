@@ -29,7 +29,7 @@ def evaluate(inp: PlanningInput, slips: dict[str, list[int]], cfg: SimConfig) ->
 
 def format_table(outcome: Outcome) -> str:
     sims = {s.strategy: s for s in outcome.sims}
-    wait = sims[Strategy.WAIT].cost_p50_cents if Strategy.WAIT in sims else 0
+    wait = sims[Strategy.WAIT].cost_mean_cents if Strategy.WAIT in sims else 0
     lines = [f"{'strategy':22}{'status':10}{'vs waiting':>12}{'spend':>11}{'lost units':>12}"
              f"{'worst service':>15}{'risk':>8}"]
     for plan in outcome.plans:
@@ -39,7 +39,7 @@ def format_table(outcome: Outcome) -> str:
             continue
         worst = min(sim.service_by_product.values(), default=1.0)
         lines.append(
-            f"{plan.strategy.value:22}{plan.status.value:10}{(sim.cost_p50_cents - wait) / 100:>+12,.0f}"
+            f"{plan.strategy.value:22}{plan.status.value:10}{(sim.cost_mean_cents - wait) / 100:>+12,.0f}"
             f"{plan.spend_cents / 100:>11,.0f}{sim.lost_units_mean:>12,.0f}{worst:>15.1%}{sim.risk:>8}"
         )
     pick = outcome.recommendation

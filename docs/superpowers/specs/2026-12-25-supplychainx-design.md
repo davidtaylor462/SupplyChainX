@@ -133,7 +133,7 @@ Each result records objective value, spend, lost sale value, lost margin and lef
 
 SimPy replays each strategy day by day over the horizon, 500 seeded runs. Demand is sampled from forecast error; lead times and further slippage from supplier history. All strategies share the same random draws, so differences come from the strategy.
 
-Reported per strategy: cost (median and 90th percentile), stockout units, service level, customer order lines affected, delivery delay, peak warehouse utilization, and stockout risk: the share of runs with any stockout (low under 5%, medium 5 to 25%, high over 25%).
+Reported per strategy: cost (average, median and 90th percentile; comparisons use the average, as the recommendation does), stockout units, service level, customer order lines affected, delivery delay, peak warehouse utilization, and stockout risk: the share of runs with any stockout (low under 5%, medium 5 to 25%, high over 25%).
 
 The optimizer plans on expected demand plus safety stock; the simulator shows how the plan holds up when reality differs.
 

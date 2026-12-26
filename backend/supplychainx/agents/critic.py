@@ -68,9 +68,10 @@ class CriticBundle(BaseModel):
                 },
                 "on_hand": {f"{p}|{w}": q for (p, w), q in stock.items()},
                 "offers": [o.model_dump() for o in inp.offers],
+                "safety_stock": {f"{s.product_id}|{s.warehouse_id}": s.qty for s in inp.safety_stock},
             },
-            plans=[p.model_dump(mode="json", exclude={"transfers", "constraints"})
-                   | {"units_transferred": sum(t.qty for t in p.transfers)} for p in plans],
+            plans=[p.model_dump(mode="json") | {"units_transferred": sum(t.qty for t in p.transfers)}
+                   for p in plans],
             simulations=[s.model_dump(mode="json") for s in sims],
             violations={s.value: [v.message for v in found] for s, found in violations.items() if found},
         )

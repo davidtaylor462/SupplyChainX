@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from supplychainx.agents.fake import FakeClient, text_message
 from supplychainx.agents.supplier_analyst import run_supplier_analyst
 from supplychainx.agents.tools import ReadTools
+from supplychainx.data.generate import AS_OF
+from supplychainx.db import models as m
 from supplychainx.evidence import MemoryEvidenceStore
 
 
@@ -51,3 +53,20 @@ def test_read_tools_cannot_write(seeded: Session) -> None:
     with pytest.raises(DBAPIError):
         tools.read(lambda s: s.execute(text("UPDATE inventory SET qty = 0")))
     assert seeded.execute(text("SELECT max(qty) FROM inventory")).scalar_one() > 0
+
+
+def test_the_capacity_tool_leaves_out_what_is_already_ordered(seeded: Session) -> None:
+    tools = {t.name: t for t in ReadTools(
+        lambda: nullcontext(seeded), MemoryEvidenceStore(), "run-1").all()}
+
+    def first_offer() -> dict[str, int]:
+        return json.loads(tools["price_and_capacity"].call({"supplier_id": "SUP-07"}))["offers"][0]
+
+    before = first_offer()
+    seeded.add(m.PurchaseOrder(id="PO-900001", supplier_id="SUP-07", order_date=AS_OF, due_date=AS_OF,
+                               status="open", kind="recovery"))
+    seeded.flush()
+    seeded.add(m.PurchaseOrderLine(po_id="PO-900001", product_id=before["product_id"],
+                                   warehouse_id="WH-1", qty=7, unit_price_cents=1))
+    seeded.flush()
+    assert first_offer()["capacity_units"] == before["capacity_units"] - 7

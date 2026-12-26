@@ -181,3 +181,15 @@ def test_recover_resumes_after_a_crash(deps: Deps) -> None:
     deps.client = DemoClient()
     make(deps, saver).recover()
     assert view(deps, run_id)[0] == "awaiting_approval"
+
+
+def test_the_report_compares_average_costs_like_the_recommendation(deps: Deps) -> None:
+    run_id = make(deps).start(DisruptionRequest(disruption=DEMO), "pat")
+    detail = view(deps, run_id)[2]
+    sims = {name: data["sim"] for name, data in detail["strategies"].items() if data["sim"]}
+    # the two statistics must differ here, or this test could not tell them apart
+    assert any(s["cost_mean_cents"] - sims["wait"]["cost_mean_cents"]
+               != s["cost_p50_cents"] - sims["wait"]["cost_p50_cents"] for s in sims.values())
+    for row in detail["summary"]["strategies"]:
+        assert row["cost_vs_wait_cents"] == (
+            sims[row["strategy"]]["cost_mean_cents"] - sims["wait"]["cost_mean_cents"])

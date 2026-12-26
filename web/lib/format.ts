@@ -42,10 +42,10 @@ export function blockedReason(option: StrategyOption): string | null {
 
 /** Rows for the chart. Savings are measured against waiting, which is zero by definition. */
 export function chartRows(strategies: StrategyOption[]) {
-  const wait = strategies.find((s) => s.plan.strategy === "wait")?.sim?.cost_p50_cents;
+  const wait = strategies.find((s) => s.plan.strategy === "wait")?.sim?.cost_mean_cents;
   return strategies.filter((s) => s.sim).map((s) => ({
     name: STRATEGY_LABELS[s.plan.strategy],
-    saved: (wait ?? s.sim!.cost_p50_cents) - s.sim!.cost_p50_cents,
+    saved: (wait ?? s.sim!.cost_mean_cents) - s.sim!.cost_mean_cents,
     lost: s.sim!.lost_units_mean,
     service: worstService(s)!,
   }));

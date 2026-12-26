@@ -243,12 +243,12 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
         disruption = Disruption.model_validate(state["disruption"])
         plans = {p["strategy"]: Plan.model_validate(p) for p in state["plans"]}
         sims = [SimResult.model_validate(s) for s in state["sims"]]
-        wait = next((s.cost_p50_cents for s in sims if s.strategy is Strategy.WAIT), 0)
+        wait = next((s.cost_mean_cents for s in sims if s.strategy is Strategy.WAIT), 0)
         rows = []
         for sim in sims:
             row = {
                 "strategy": sim.strategy.value,
-                "cost_vs_wait_cents": sim.cost_p50_cents - wait,
+                "cost_vs_wait_cents": sim.cost_mean_cents - wait,
                 "spend_cents": plans[sim.strategy.value].spend_cents,
                 "lost_units": round(sim.lost_units_mean, 1),
                 "worst_service": min(sim.service_by_product.values(), default=1.0),
