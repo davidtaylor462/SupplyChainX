@@ -1,0 +1,54 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scx
+          POSTGRES_PASSWORD: scx_local_only  # throwaway database inside the CI job
+          POSTGRES_DB: scx
+        ports: ["5442:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scx" --health-interval 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check . ../evaluation
+      - run: uv run mypy supplychainx ../evaluation
+      - run: uv run pytest
+      - name: Offline benchmarks
+        run: |
+          uv run alembic upgrade head
+          uv run scx seed
+          uv run scx train
+          PYTHONPATH=.:.. uv run python -m evaluation.run
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm typecheck

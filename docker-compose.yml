@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: scx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scx_local_only}
+      POSTGRES_DB: scx
+    ports:
+      - "127.0.0.1:${SCX_DB_PORT:-5442}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scx"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SCX_DATABASE_URL: postgresql+psycopg://scx:${POSTGRES_PASSWORD:-scx_local_only}@postgres:5432/scx
+      # Scripted agents unless you ask for the real ones, which cost money.
+      SCX_LLM_MODE: ${SCX_LLM_MODE:-fake}
+    ports:
+      - "127.0.0.1:${SCX_API_PORT:-8020}:8020"
+    volumes:
+      - modeldata:/app/var
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure  # it stops until `make seed` has trained the model
+
+  web:
+    build:
+      context: ./web
+    ports:
+      - "127.0.0.1:${SCX_WEB_PORT:-3020}:3020"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  modeldata:
