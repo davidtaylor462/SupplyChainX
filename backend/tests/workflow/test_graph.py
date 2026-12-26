@@ -193,3 +193,14 @@ def test_the_report_compares_average_costs_like_the_recommendation(deps: Deps) -
     for row in detail["summary"]["strategies"]:
         assert row["cost_vs_wait_cents"] == (
             sims[row["strategy"]]["cost_mean_cents"] - sims["wait"]["cost_mean_cents"])
+
+
+def test_the_report_writer_is_told_which_options_meet_the_target(deps: Deps) -> None:
+    run_id = make(deps).start(DisruptionRequest(disruption=DEMO), "pat")
+    detail = view(deps, run_id)[2]
+    rows = detail["summary"]["strategies"]
+    for row in rows:
+        levels = detail["strategies"][row["strategy"]]["sim"]["service_by_product"].values()
+        assert row["service_target"] == detail["service_target"]
+        assert row["meets_target"] == all(x >= detail["service_target"] for x in levels)
+    assert {row["meets_target"] for row in rows} == {True, False}

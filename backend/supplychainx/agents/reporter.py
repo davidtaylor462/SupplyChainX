@@ -27,6 +27,8 @@ class StrategySummary(BaseModel):
     spend_cents: int
     lost_units: float
     worst_service: float
+    service_target: float
+    meets_target: bool
     risk: str
     verdict: str
 

@@ -34,7 +34,7 @@ from supplychainx.execution.erp import APPROVABLE_VERDICTS, snapshot_hash, verif
 from supplychainx.forecasting.model import ForecastModel
 from supplychainx.optimization.check import Violation, check_plan
 from supplychainx.optimization.model import solve
-from supplychainx.simulation.recommend import recommend
+from supplychainx.simulation.recommend import meets, recommend
 from supplychainx.simulation.simulator import SimConfig, SimResult, simulate
 from supplychainx.workflow.state import RunState, RunStore
 
@@ -243,6 +243,7 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
         disruption = Disruption.model_validate(state["disruption"])
         plans = {p["strategy"]: Plan.model_validate(p) for p in state["plans"]}
         sims = [SimResult.model_validate(s) for s in state["sims"]]
+        target = PlanningInput.model_validate(state["input"]).service_target
         wait = next((s.cost_mean_cents for s in sims if s.strategy is Strategy.WAIT), 0)
         rows = []
         for sim in sims:
@@ -252,6 +253,8 @@ def build_graph(deps: Deps, checkpointer: BaseCheckpointSaver[Any]) -> Any:
                 "spend_cents": plans[sim.strategy.value].spend_cents,
                 "lost_units": round(sim.lost_units_mean, 1),
                 "worst_service": min(sim.service_by_product.values(), default=1.0),
+                "service_target": target,
+                "meets_target": meets(sim, target),
                 "risk": sim.risk,
                 "verdict": state["reviews"].get(sim.strategy.value, "unreviewed"),
             }

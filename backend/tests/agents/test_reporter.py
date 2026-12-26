@@ -49,7 +49,8 @@ def test_template_report_uses_the_same_figures() -> None:
         supplier_id="SUP-01", po_ids=["PO-0001"], delay_days=10, recommended="combined", meets_target=True,
         strategies=[StrategySummary(
             strategy="combined", evidence_id=EV, cost_vs_wait_cents=-1250, spend_cents=540_000,
-            lost_units=315.4, worst_service=0.968, risk="high", verdict="pass",
+            lost_units=315.4, worst_service=0.968, service_target=0.95,
+            meets_target=True, risk="high", verdict="pass",
         )],
     )
     report = template_report(summary)
