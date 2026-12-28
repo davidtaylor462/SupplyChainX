@@ -82,6 +82,7 @@ class RunDetail(RunSummaryOut):
     rejection: Rejection | None
     decidable: bool  # waiting at the approval step with nothing ordered yet
     retryable: bool  # failed somewhere it can be carried on from
+    closable: bool  # stuck with nothing to approve and nothing ordered
     steps: list[StepOut]
     evidence: list[Evidence]
 
@@ -148,6 +149,7 @@ def get_run(run_id: str, request: Request, _: Identity = Depends(require_role("v
         rejection=detail.get("rejection"),
         decidable=summary["state"] in ("awaiting_approval", "failed") and at_approval and not approved,
         retryable=summary["state"] == "failed" and (approved or not at_approval),
+        closable=runner.closable(run_id),
         steps=_steps(deps, run_id),
         evidence=DbEvidenceStore(deps.sessions).list(run_id),
     )
@@ -197,6 +199,14 @@ def retry(
     run_id: str, request: Request, _: Identity = Depends(require_role("planner"))
 ) -> dict[str, str]:
     request.app.state.runner.retry(run_id)
+    return {"run_id": run_id}
+
+
+@router.post("/{run_id}/close")
+def close(
+    run_id: str, request: Request, who: Identity = Depends(require_role("planner"))
+) -> dict[str, str]:
+    request.app.state.runner.close(run_id, who.username)
     return {"run_id": run_id}
 
 

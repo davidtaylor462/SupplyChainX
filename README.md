@@ -45,9 +45,9 @@ Fake mode is also the default without containers. To use Claude, put `SCX_LLM_MO
 `docker compose up -d`. Every run then costs money. The model is `claude-opus-5-6` unless `SCX_MODEL`
 says otherwise.
 
-**The live path has been run once** (2026-12-26): one demo disruption from notice to verified orders,
-about $0.52 in tokens. The automated tests use scripted responses, and a single run is not a measure
-of how well the agents perform.
+**The live path has been run twice** (2026-12-26 and 2026-12-28): the demo disruption from notice to
+verified orders, about $0.50 in tokens each. The automated tests use scripted responses, and two runs
+are not a measure of how well the agents perform.
 
 ## Develop without containers
 

@@ -147,3 +147,60 @@ def test_an_order_received_before_approval_closes_the_run(deps: Deps) -> None:
     finally:
         with deps.sessions() as session:
             session.execute(order.values(status="open"))
+
+
+def stuck_run(deps: Deps, kind: str) -> tuple[Runner, str]:
+    """A run that waits on a person but has no plan to approve or reject."""
+    if kind == "awaiting_confirmation":
+        runner = Runner(deps, InMemorySaver())
+        return runner, runner.start(DisruptionRequest(notice=NOTICE), "pat")
+    deps.client = DemoClient({"critic": boom})
+    runner = Runner(deps, InMemorySaver())
+    return runner, runner.start(DisruptionRequest(disruption=DEMO), "pat")
+
+
+@pytest.mark.parametrize("kind", ["awaiting_confirmation", "needs_attention"])
+def test_a_stuck_run_can_be_closed_for_good(deps: Deps, kind: str) -> None:
+    runner, run_id = stuck_run(deps, kind)
+    assert view(deps, run_id)[0] == kind and runner.closable(run_id)
+    runner.close(run_id, "pat")
+    state, _, detail = view(deps, run_id)
+    assert state == "rejected" and detail["rejection"] == {"by": "pat", "reason": None}
+    assert not runner.closable(run_id) and count(deps, m.Approval) == 0
+    for again in (lambda: runner.confirm(run_id, DEMO), lambda: runner.rerun_critic(run_id),
+                  lambda: runner.retry(run_id), lambda: runner.close(run_id, "pat")):
+        with pytest.raises(Conflict):
+            again()
+    with deps.sessions() as session:
+        assert session.scalars(select(m.AuditLog).where(m.AuditLog.action == "close")).one().actor == "pat"
+
+
+def test_a_run_that_failed_before_approval_can_be_closed(
+    deps: Deps, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = Runner(deps, InMemorySaver())
+    with monkeypatch.context() as patch:
+        patch.setattr(graph, "verdicts", boom)
+        run_id = runner.start(DisruptionRequest(disruption=DEMO), "pat")
+    assert runner.closable(run_id)
+    runner.close(run_id, "pat")
+    assert view(deps, run_id)[0] == "rejected"
+
+
+def test_a_plan_to_decide_or_a_run_with_orders_cannot_be_closed(
+    deps: Deps, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = Runner(deps, InMemorySaver())
+    run_id = runner.start(DisruptionRequest(disruption=DEMO), "pat")
+
+    def refused() -> None:
+        assert not runner.closable(run_id)
+        with pytest.raises(Conflict):
+            runner.close(run_id, "pat")
+
+    refused()  # waiting for the approver: closing it would take their decision away
+    with monkeypatch.context() as patch:
+        patch.setattr(graph, "verify", boom)
+        approve_recommended(runner, deps, run_id)
+    assert view(deps, run_id)[0] == "failed"
+    refused()  # orders exist

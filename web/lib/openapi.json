@@ -425,6 +425,54 @@
     }
    }
   },
+  "/runs/{run_id}/close": {
+   "post": {
+    "summary": "Close",
+    "operationId": "close_runs__run_id__close_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Close Runs  Run Id  Close Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/runs/{run_id}/report": {
    "get": {
     "summary": "Report",
@@ -1348,6 +1396,10 @@
       "type": "boolean",
       "title": "Retryable"
      },
+     "closable": {
+      "type": "boolean",
+      "title": "Closable"
+     },
      "steps": {
       "items": {
        "$ref": "#/components/schemas/StepOut"
@@ -1383,6 +1435,7 @@
      "rejection",
      "decidable",
      "retryable",
+     "closable",
      "steps",
      "evidence"
     ],

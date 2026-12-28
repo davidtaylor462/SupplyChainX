@@ -40,6 +40,7 @@ ROLE_MATRIX = [
     ("post", "/runs/x/confirm", DEMO.model_dump(), "planner"),
     ("post", "/runs/x/review", None, "planner"),
     ("post", "/runs/x/retry", None, "planner"),
+    ("post", "/runs/x/close", None, "planner"),
     ("post", "/runs/x/approval", {"approve": False}, "approver"),
 ]
 RANK = ["viewer", "planner", "approver"]
@@ -99,6 +100,17 @@ def test_end_to_end(client: TestClient) -> None:
     assert client.post(f"/runs/{run_id}/approval", json=body, headers=approver).status_code == 409
     assert "## " in client.get(f"/runs/{run_id}/report", headers=planner).json()["report"]
     assert client.get("/runs", headers=planner).json()[0]["id"] == run_id
+
+
+def test_a_planner_can_close_a_notice_nobody_confirmed(client: TestClient) -> None:
+    planner = auth(client, "planner")
+    body = {"notice": "Supplier SUP-01: orders PO-0001 and PO-0002 will arrive 10 days late."}
+    run_id = client.post("/disruptions", json=body, headers=planner).json()["run_id"]
+    assert client.get(f"/runs/{run_id}", headers=planner).json()["closable"] is True
+    assert client.post(f"/runs/{run_id}/close", headers=planner).status_code == 200
+    run = client.get(f"/runs/{run_id}", headers=planner).json()
+    assert (run["state"], run["closable"]) == ("rejected", False)
+    assert client.post(f"/runs/{run_id}/close", headers=planner).status_code == 409
 
 
 def test_missing_run_is_404(client: TestClient) -> None:

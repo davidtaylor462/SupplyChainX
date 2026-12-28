@@ -25,6 +25,8 @@ WAITING = {"confirm": "awaiting_confirmation", "approval": "awaiting_approval",
            "attention": "needs_attention"}
 ACTIVE = ("running", "executing")
 DECIDABLE = ("awaiting_approval", "failed")
+# Waiting on a person with nothing to approve. A plan awaiting approval is rejected by an approver.
+CLOSABLE = ("awaiting_confirmation", "needs_attention", "failed")
 FAILURE_FLAGS = ("error", "execution_failed")
 
 
@@ -166,6 +168,28 @@ class Runner:
             detail = dict(run.detail)
             self._move(run, "executing" if approved else "running")
         self._drive(run_id, self._next_input(run_id, detail))
+
+    def _may_close(self, session: Session, run: m.AgentRun, at: str | None) -> bool:
+        decidable = run.state == "failed" and at == "approval"
+        return run.state in CLOSABLE and not decidable and not self.has_approval(session, run.id)
+
+    def closable(self, run_id: str) -> bool:
+        at = self.waiting_at(run_id)
+        with self.deps.sessions() as session:
+            run = session.get(m.AgentRun, run_id)
+            return run is not None and self._may_close(session, run, at)
+
+    def close(self, run_id: str, user: str) -> None:
+        """Give up on a run that cannot go forward. Nothing has been ordered, and nothing will be."""
+        at = self.waiting_at(run_id)
+        with self.deps.sessions() as session:
+            run = self._locked(session, run_id, CLOSABLE)
+            if not self._may_close(session, run, at):
+                raise Conflict("this run has a plan to decide or orders already, so it cannot be closed")
+            session.add(m.AuditLog(actor=user, action="close", detail={"run_id": run_id}))
+            self._move(run, "rejected", rejection={"by": user, "reason": None}, resume=None)
+            # these two ask the reader to do something that is no longer possible
+            run.flags = [f for f in run.flags if f not in ("intake_failed", "critic_failed")]
 
     def _reject(self, run_id: str, reason: str | None, user: str) -> None:
         at = self.waiting_at(run_id)

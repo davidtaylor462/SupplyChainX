@@ -33,11 +33,16 @@ const FLAGS: Record<string, string> = {
 
 function Run({ id, role }: { id: string; role: Role }) {
   const [run, setRun] = useState<RunDetail | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
   const [version, setVersion] = useState(0);
 
+  // A failed refresh leaves the run on screen; the next successful one clears the notice.
   const load = useCallback(
-    () => get<RunDetail>(`/runs/${id}`).then(setRun, (e: Error) => setProblem(e.message)), [id]);
+    () => get<RunDetail>(`/runs/${id}`).then(
+      (next) => { setRun(next); setLoadError(null); },
+      (e: Error) => setLoadError(e.message)), [id]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => { void load(); }, [load, version]);
@@ -52,8 +57,19 @@ function Run({ id, role }: { id: string; role: Role }) {
     return () => { window.clearInterval(poll); stop.abort(); };
   }, [id, working, load]);
 
-  if (problem) return <p role="alert" className="notice bad">{problem}</p>;
-  if (!run) return <p>Loading the run.</p>;
+  const retryLoad = (
+    <button type="button" onClick={() => void load()}>Try again</button>
+  );
+  if (!run) {
+    return loadError
+      ? <div role="alert" className="notice bad"><p>{loadError}</p>{retryLoad}</div>
+      : <p>Loading the run.</p>;
+  }
+
+  function act(action: "retry" | "review" | "close") {
+    setActionError(null);
+    post(`/runs/${id}/${action}`).then(reload, (e: Error) => setActionError(e.message));
+  }
 
   const d = run.disruption;
   const planner = role !== "viewer";
@@ -62,17 +78,23 @@ function Run({ id, role }: { id: string; role: Role }) {
   return (
     <>
       <h1>{d ? `${d.supplier_id} is ${d.delay_days} days late on ${d.po_ids.join(", ")}`
-        : "Confirm what the notice says"}</h1>
+        : run.state === "rejected" ? "Supplier notice" : "Confirm what the notice says"}</h1>
       <p>
         Run {run.id}, {run.state.replaceAll("_", " ")}.{" "}
         {run.report && <Link href={`/runs/${run.id}/report`}>Read the report</Link>}
       </p>
+      {loadError && (
+        <div role="alert" className="notice bad">
+          <p>This page could not be refreshed, so it may be out of date. {loadError}</p>
+          {retryLoad}
+        </div>
+      )}
+      {actionError && <p role="alert" className="notice bad">{actionError}</p>}
       {run.flags.map((flag) => <p key={flag} className="notice warn">{FLAGS[flag] ?? flag}</p>)}
 
       {run.retryable && planner && (
         <div className="actions">
-          <button type="button" className="primary"
-            onClick={() => post(`/runs/${id}/retry`).then(reload, (e: Error) => setProblem(e.message))}>
+          <button type="button" className="primary" onClick={() => act("retry")}>
             Try the failed step again
           </button>
         </div>
@@ -114,16 +136,30 @@ function Run({ id, role }: { id: string; role: Role }) {
       )}
       {run.rejection && run.state === "rejected" && (
         <p className="notice">
-          Rejected by {run.rejection.by}. Nothing was ordered.
+          Closed by {run.rejection.by}. Nothing was ordered.
           {run.rejection.reason && ` Reason: ${run.rejection.reason}`}
         </p>
       )}
       {run.state === "needs_attention" && planner && !run.outcome && (
         <div className="actions">
-          <button type="button" className="primary"
-            onClick={() => post(`/runs/${id}/review`).then(reload, (e: Error) => setProblem(e.message))}>
+          <button type="button" className="primary" onClick={() => act("review")}>
             Run the critic again
           </button>
+        </div>
+      )}
+
+      {run.closable && planner && (
+        <div className="actions">
+          {closing ? (
+            <>
+              <button type="button" onClick={() => { setClosing(false); act("close"); }}>
+                Close it for good
+              </button>
+              <button type="button" onClick={() => setClosing(false)}>Keep it open</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setClosing(true)}>Close this run</button>
+          )}
         </div>
       )}
 

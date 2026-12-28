@@ -167,6 +167,7 @@ Synthetic, generated from a fixed seed: 5 warehouses, 10 suppliers, 100 products
 | `GET /runs`, `GET /runs/{id}` | status, strategies, evidence | viewer |
 | `GET /runs/{id}/events` | live progress (server-sent events) | viewer |
 | `POST /runs/{id}/approval` | approve a strategy or reject | approver |
+| `POST /runs/{id}/close` | close a run that is stuck with nothing to approve and nothing ordered | planner |
 | `GET /runs/{id}/report` | report | viewer |
 | `GET /inventory`, `GET /suppliers` | dashboard data | viewer |
 
