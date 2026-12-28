@@ -24,6 +24,7 @@ def check_plan(inp: PlanningInput, plan: Plan) -> list[Violation]:
     lanes = {(lane.origin_id, lane.dest_warehouse_id): lane for lane in inp.lanes}
     ordered: Counter[tuple[str, str]] = Counter()
     spend = 0
+    trucks: set[tuple[str, str, int]] = set()
     for p in plan.purchases:
         offer = offers.get((p.supplier_id, p.product_id))
         lane = lanes.get((p.supplier_id, p.warehouse_id))
@@ -38,6 +39,7 @@ def check_plan(inp: PlanningInput, plan: Plan) -> list[Violation]:
             fail("lead_time", f"{p.supplier_id} cannot deliver by day {p.arrival_day}")
         ordered[p.supplier_id, p.product_id] += p.qty
         spend += p.qty * (offer.unit_price_cents + lane.cost_cents_per_unit)
+        trucks.add((p.supplier_id, p.warehouse_id, p.arrival_day))
     for key, qty in ordered.items():
         if qty > offers[key].capacity_units:
             fail("supplier_capacity", f"{key[0]} cannot supply {qty} of {key[1]}")
@@ -51,6 +53,8 @@ def check_plan(inp: PlanningInput, plan: Plan) -> list[Violation]:
         if t.qty <= 0:
             fail("quantity", "transfer quantity must be positive")
         spend += t.qty * lane.cost_cents_per_unit
+        trucks.add((t.from_warehouse_id, t.to_warehouse_id, t.dispatch_day))
+    spend += inp.shipment_cost_cents * len(trucks)
     if inp.budget_cents is not None and spend > inp.budget_cents:
         fail("budget", f"spend {spend} exceeds {inp.budget_cents}")
 

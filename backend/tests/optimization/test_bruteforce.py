@@ -30,7 +30,8 @@ def cost(buy: int, moves: tuple[int, int, int]) -> tuple[int, int] | None:
             return None
         stock["WH-2"] -= sent
         holding += sum(stock.values())
-    spend = buy * (1200 + 100) + sum(moves) * 50
+    trucks = (buy > 0) + sum(q > 0 for q in moves)
+    spend = buy * (1200 + 100) + sum(moves) * 50 + trucks * 5000
     return lost, spend + holding + lost * 1500 - sum(stock.values()) * 1000
 
 

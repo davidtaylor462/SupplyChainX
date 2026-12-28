@@ -60,6 +60,7 @@ class _Run:
         self.lost: Counter[str] = Counter()
         self.short: set[tuple[str, str, int]] = set()
         self.freight = 0
+        self.trucks: set[tuple[str, str, int]] = set()
         self.holding = 0
         self.peak = 0.0
         self.delays: list[int] = []
@@ -106,6 +107,8 @@ class _Run:
                     shipped = min(t.qty, self.stock[source])
                     self.stock[source] -= shipped
                     self.freight += shipped * lanes[t.from_warehouse_id, t.to_warehouse_id]
+                    if shipped:
+                        self.trucks.add((t.from_warehouse_id, t.to_warehouse_id, day))
                     self.env.process(self._deliver(
                         (t.product_id, t.to_warehouse_id), shipped, t.arrival_day - day - 0.5))
             self.holding += self.holding_rate * sum(self.stock.values())
@@ -126,9 +129,11 @@ class _Run:
             self.delays.append(slip)
             price = offers[p.supplier_id, p.product_id]
             self.freight += p.qty * (price + lanes[p.supplier_id, p.warehouse_id])
+            self.trucks.add((p.supplier_id, p.warehouse_id, p.arrival_day))
             self.env.process(self._deliver((p.product_id, p.warehouse_id), p.qty, p.arrival_day + slip))
         self.env.process(self._clock(lanes))
         self.env.run(until=self.inp.horizon_days)
+        self.freight += self.inp.shipment_cost_cents * len(self.trucks)
 
 
 def simulate(

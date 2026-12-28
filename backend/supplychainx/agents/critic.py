@@ -61,6 +61,7 @@ class CriticBundle(BaseModel):
                 "service_target": inp.service_target,
                 "horizon_days": inp.horizon_days,
                 "budget_cents": inp.budget_cents,
+                "shipment_cost_cents": inp.shipment_cost_cents,
                 "excluded_suppliers": inp.excluded_supplier_ids,
                 "demand_over_horizon": {
                     f"{p.id}|{w.id}": sum(daily_demand(inp, p.id, w.id))

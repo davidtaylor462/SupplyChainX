@@ -127,9 +127,24 @@ class _Model:
                 committed += sum(arrivals.get((p, w, d), 0) for p in products)
                 m.add(sum(self.inv[p, w, d] for p in products) <= max(warehouse.capacity_units, committed))
 
+        # What travels together: same origin, destination and day. Purchases are keyed by arrival day.
+        loads: dict[tuple[str, str, int], list[cp_model.IntVar]] = {}
+        for offer, lane, arrival, qty in self.buy:
+            loads.setdefault((offer.supplier_id, lane.dest_warehouse_id, arrival), []).append(qty)
+        for _, lane, d, qty in self.move:
+            loads.setdefault((lane.origin_id, lane.dest_warehouse_id, d), []).append(qty)
+        trucks = []
+        if inp.shipment_cost_cents:
+            for (origin, dest, d), load in loads.items():
+                used = m.new_bool_var(f"truck_{origin}_{dest}_{d}")
+                m.add(sum(load) == 0).only_enforce_if(~used)
+                m.add(sum(load) >= 1).only_enforce_if(used)
+                trucks.append(used)
+
         self.spend = sum(
             (offer.unit_price_cents + lane.cost_cents_per_unit) * qty for offer, lane, _, qty in self.buy
-        ) + sum(lane.cost_cents_per_unit * qty for _, lane, _, qty in self.move)
+        ) + sum(lane.cost_cents_per_unit * qty for _, lane, _, qty in self.move) + sum(
+            inp.shipment_cost_cents * used for used in trucks)
         if inp.budget_cents is not None:
             m.add(self.spend <= inp.budget_cents)
 
@@ -237,8 +252,13 @@ def solve(inp: PlanningInput, strategy: Strategy, cfg: CostConfig) -> Plan:
         f"Holding costs {cfg.holding_cents_per_unit_day} cents per unit per day.",
         "Stock left at the end is credited at the cheapest unit price.",
         "The delayed order is not cancelled.",
-        f"Solutions are within {RELATIVE_GAP:.1%} of the best bound.",
+        f"Each shipment (one origin, destination and day) costs ${inp.shipment_cost_cents / 100:,.2f}, "
+        "on top of the per-unit freight.",
     ]
+    if status is SolveStatus.OPTIMAL and not fallback:
+        assumptions.append(f"The solution is within {RELATIVE_GAP:.1%} of the best bound.")
+    elif status in SOLVED and not fallback:
+        assumptions.append("The solver stopped at its time limit, so a better plan may exist.")
     if fallback:
         assumptions.append("No better plan was found in the time limit, so this one orders nothing.")
     if status not in SOLVED:

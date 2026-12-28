@@ -71,3 +71,4 @@ def test_critic_sees_each_transfer_the_constraints_and_safety_stock() -> None:
     assert bundle.plans[0]["transfers"] == [t.model_dump(mode="json") for t in plan.transfers]
     assert bundle.plans[0]["constraints"] == plan.constraints
     assert bundle.situation["safety_stock"] == {"P1|WH-2": 10}
+    assert bundle.situation["shipment_cost_cents"] == 5000

@@ -103,6 +103,8 @@ class PlanningInput(Model):
     safety_stock: list[Stock]
     service_target: float = 0.95
     budget_cents: int | None = None
+    # One shipment is one truck: an origin, a destination and a day.
+    shipment_cost_cents: int = Field(default=5000, ge=0)
     excluded_supplier_ids: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
