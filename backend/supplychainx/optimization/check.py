@@ -23,6 +23,7 @@ def check_plan(inp: PlanningInput, plan: Plan) -> list[Violation]:
     offers = {(o.supplier_id, o.product_id): o for o in inp.offers}
     lanes = {(lane.origin_id, lane.dest_warehouse_id): lane for lane in inp.lanes}
     ordered: Counter[tuple[str, str]] = Counter()
+    delivered: Counter[tuple[str, str, str, int]] = Counter()
     spend = 0
     trucks: set[tuple[str, str, int]] = set()
     for p in plan.purchases:
@@ -38,13 +39,15 @@ def check_plan(inp: PlanningInput, plan: Plan) -> list[Violation]:
         if p.arrival_day < offer.lead_time_days + lane.transit_days:
             fail("lead_time", f"{p.supplier_id} cannot deliver by day {p.arrival_day}")
         ordered[p.supplier_id, p.product_id] += p.qty
+        delivered[p.supplier_id, p.product_id, p.warehouse_id, p.arrival_day] += p.qty
         spend += p.qty * (offer.unit_price_cents + lane.cost_cents_per_unit)
         trucks.add((p.supplier_id, p.warehouse_id, p.arrival_day))
     for key, qty in ordered.items():
         if qty > offers[key].capacity_units:
             fail("supplier_capacity", f"{key[0]} cannot supply {qty} of {key[1]}")
-        if qty < offers[key].min_order_qty:
-            fail("min_order", f"{qty} is below the minimum order of {key[0]} for {key[1]}")
+    for (supplier, sku, warehouse, _), qty in delivered.items():
+        if qty < offers[supplier, sku].min_order_qty:
+            fail("min_order", f"{qty} of {sku} to {warehouse} is below the minimum order of {supplier}")
     for t in plan.transfers:
         lane = lanes.get((t.from_warehouse_id, t.to_warehouse_id))
         if lane is None or t.arrival_day < t.dispatch_day + lane.transit_days:

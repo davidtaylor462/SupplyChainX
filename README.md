@@ -19,7 +19,8 @@ Code computes every number, agents judge, and a person authorizes. See
 
 ## Screenshots
 
-From a live run with Claude on the synthetic demo data (2026-12-28).
+From a live run with Claude on the synthetic demo data (2026-12-28). They were taken before the minimum order
+applied to each delivery, so some figures and critic remarks differ from what you will see now.
 
 ![A completed run: what is affected, and the steps taken](docs/screenshots/run.png)
 
@@ -104,18 +105,20 @@ From `make bench` on the seeded dataset (2026-12-25, one laptop). They describe 
 | LightGBM | 0.2717 | 2.593 | 3.442 |
 | Seasonal naive | 0.3720 | 3.551 | 4.691 |
 
-**Demo disruption**, 500 simulated runs per plan (2026-12-26). Each shipment (one origin, destination and
-day) costs $50, an assumption of the synthetic data. Net cost credits the stock left at the end, so it can
+**Demo disruption**, 500 simulated runs per plan (2026-12-28). Each shipment (one origin, destination and
+day) costs $50, an assumption of the synthetic data. A supplier's minimum order applies to each delivery of a
+product to a warehouse. Net cost credits the stock left at the end, so it can
 be negative; lower is better.
 
 | Plan | Mean net cost | Mean units lost | Worst service |
 |---|---|---|---|
 | Greedy reorder (cheapest supplier for each shortage) | -$91,604 | 323 | 96.5% |
-| Optimizer, alternative supplier only | -$91,690 | 377 | 96.3% |
-| Optimizer, combined with transfers | -$103,354 | 293 | 96.8% |
+| Optimizer, alternative supplier only | -$91,735 | 408 | 95.1% |
+| Optimizer, combined with transfers | -$102,983 | 325 | 96.8% |
 
-Read this plainly: restricted to suppliers, the optimizer does about as well as the simple greedy rule
-on this scenario, and loses more units. Its gain comes from also moving stock between warehouses.
+Read this plainly: restricted to suppliers, the optimizer costs about the same as the simple greedy rule and
+loses more units. With transfers it costs much less, and loses about as many units as the greedy rule. Its
+gain comes from moving stock between warehouses.
 
 The fixed shipment fee makes the transfer and combined plans harder to solve. They stop at the solver's
 time limit, within 0.5% of the best possible on this scenario, and say so in their assumptions.

@@ -53,14 +53,14 @@ class _Model:
                         continue
                     qty = m.new_int_var(0, offer.capacity_units,
                                         f"buy_{offer.supplier_id}_{offer.product_id}_{w}")
+                    # Each delivery is either nothing or at least the minimum order.
+                    sent = m.new_bool_var(f"order_{offer.supplier_id}_{offer.product_id}_{w}")
+                    m.add(qty >= offer.min_order_qty).only_enforce_if(sent)
+                    m.add(qty == 0).only_enforce_if(~sent)
                     self.buy.append((offer, lane, arrival, qty))
                     mine.append(qty)
                 if mine:
-                    ordered = m.new_bool_var(f"order_{offer.supplier_id}_{offer.product_id}")
-                    total = sum(mine)
-                    m.add(total <= offer.capacity_units)
-                    m.add(total >= offer.min_order_qty).only_enforce_if(ordered)
-                    m.add(total == 0).only_enforce_if(~ordered)
+                    m.add(sum(mine) <= offer.capacity_units)
 
         # Transfers between warehouses.
         self.move: list[tuple[str, Lane, int, cp_model.IntVar]] = []
@@ -241,7 +241,7 @@ def solve(inp: PlanningInput, strategy: Strategy, cfg: CostConfig) -> Plan:
 
     constraints = [
         f"service level >= {inp.service_target:.0%} per product",
-        "supplier capacity, minimum order and lead time",
+        "supplier capacity, minimum order per delivery and lead time",
         "donor keeps its safety stock",
         "warehouse capacity",
     ]

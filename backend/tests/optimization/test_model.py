@@ -65,3 +65,11 @@ def test_no_options_still_returns_figures() -> None:
 
 def test_same_input_same_plan() -> None:
     assert solve(tiny_input(), Strategy.COMBINED, CFG) == solve(tiny_input(), Strategy.COMBINED, CFG)
+
+
+def test_the_minimum_order_applies_to_each_delivery() -> None:
+    # Both warehouses run short; WH-2 needs far less than the minimum.
+    inp = tiny_input(on_hand={"WH-1": 0, "WH-2": 0}, offers=[offer(min_order_qty=50)])
+    plan = solve(inp, Strategy.ALTERNATIVE, CFG)
+    assert {p.warehouse_id for p in plan.purchases} == {"WH-1", "WH-2"}
+    assert all(p.qty >= 50 for p in plan.purchases)

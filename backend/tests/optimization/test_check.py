@@ -35,3 +35,11 @@ def test_false_claims_are_caught() -> None:
     plan = solve(inp, Strategy.WAIT, CostConfig())
     claimed = plan.model_copy(update={"lost_units": 0, "meets_target": True})
     assert {"figures", "target"} <= codes(inp, claimed)
+
+
+def test_a_delivery_below_the_minimum_order_is_caught() -> None:
+    inp = tiny_input()  # the minimum order is 10
+    plan = solve(inp, Strategy.WAIT, CostConfig())
+    split = [Purchase(supplier_id="SUP-2", product_id="P1", warehouse_id=w, qty=6, arrival_day=3)
+             for w in ("WH-1", "WH-2")]  # twelve in total, six in each delivery
+    assert "min_order" in codes(inp, plan.model_copy(update={"purchases": split}))
