@@ -17,6 +17,28 @@ four ways to respond, checks them, and recommends one. A person approves it befo
 Code computes every number, agents judge, and a person authorizes. See
 [docs/architecture.md](docs/architecture.md).
 
+## Screenshots
+
+From a live run with Claude on the synthetic demo data (2026-12-28).
+
+![A completed run: what is affected, and the steps taken](docs/screenshots/run.png)
+
+The four strategies, compared on simulated figures:
+
+<img src="docs/screenshots/strategies.png" alt="Table comparing the four strategies, with the recommended one highlighted" width="720">
+
+The critic agent's review of each plan:
+
+<img src="docs/screenshots/critic.png" alt="Critic findings for each strategy" width="720">
+
+Nothing is ordered until an approver accepts a plan. This one is from a run with scripted agents:
+
+<img src="docs/screenshots/approve.png" alt="Approval panel listing the orders the chosen plan would create" width="360">
+
+The report written after approval:
+
+<img src="docs/screenshots/report.png" alt="Disruption report" width="720">
+
 ## Run it
 
 You need Docker and [uv](https://docs.astral.sh/uv/).

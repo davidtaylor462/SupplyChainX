@@ -1,9 +1,5 @@
 import type { StrategyOption } from "@/lib/api";
-import { STRATEGY_LABELS } from "@/lib/format";
-
-const VERDICTS: Record<string, string> = {
-  pass: "Passed", pass_with_warnings: "Passed with warnings", block: "Blocked", unreviewed: "Not reviewed",
-};
+import { STRATEGY_LABELS, VERDICT_LABELS } from "@/lib/format";
 
 export function CriticFindings({ strategies }: { strategies: StrategyOption[] }) {
   return (
@@ -12,7 +8,7 @@ export function CriticFindings({ strategies }: { strategies: StrategyOption[] })
       <dl className="findings">
         {strategies.map(({ plan, verdict, review }) => (
           <div key={plan.strategy}>
-            <dt>{STRATEGY_LABELS[plan.strategy]}: {VERDICTS[verdict] ?? verdict}</dt>
+            <dt>{STRATEGY_LABELS[plan.strategy]}: {VERDICT_LABELS[verdict] ?? verdict}</dt>
             {(review?.findings ?? []).map((finding, index) => <dd key={index}>{finding.text}</dd>)}
           </div>
         ))}

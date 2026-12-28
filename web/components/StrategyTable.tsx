@@ -31,6 +31,7 @@ export function StrategyTable({ strategies, recommended, target }: {
                   {STRATEGY_LABELS[plan.strategy]}
                   {plan.strategy === recommended && <span className="tag good">Recommended</span>}
                   {missesTarget(option, target) && <span className="tag warn">Misses target</span>}
+                  {option.verdict === "concerns" && <span className="tag warn">Critic has concerns</span>}
                   {blocked && <span className="tag bad">{blocked}</span>}
                 </th>
                 <td className="num">{sim ? money(sim.cost_mean_cents) : "none"}</td>

@@ -23,6 +23,22 @@ function PlanOrders({ plan }: { plan: StrategyOption["plan"] }) {
   );
 }
 
+function Concerns({ option }: { option: StrategyOption }) {
+  if (option.verdict !== "concerns") return null;
+  const findings = option.review?.findings ?? [];
+  return (
+    <div className="notice warn concerns">
+      <p>The critic has concerns about this plan</p>
+      {findings.length > 0 && (
+        <details>
+          <summary>Read them ({findings.length})</summary>
+          <ul>{findings.map((finding, index) => <li key={index}>{finding.text}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function ApprovalPanel({ role, strategies, recommendation, target, onDecide, onReload }: {
   role: Role; strategies: StrategyOption[]; recommendation: Recommendation | null; target: number;
   onDecide: (decision: Decision) => Promise<unknown>; onReload: () => void;
@@ -81,6 +97,7 @@ export function ApprovalPanel({ role, strategies, recommendation, target, onDeci
           );
         })}
       </fieldset>
+      {chosen && <Concerns option={chosen} />}
       {chosen && <PlanOrders plan={chosen.plan} />}
       <label className="field">
         Reason{why ? ` (required because ${why})` : " (optional)"}

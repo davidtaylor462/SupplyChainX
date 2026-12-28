@@ -47,6 +47,8 @@
   .warn { color: #855000; }
   .bad { color: #a31d1d; }
   .notice { padding: 0.75rem 1rem; border-radius: 4px; border: 1px solid currentColor; }
+  .concerns { margin-bottom: 1rem; }
+  .concerns li { color: var(--ink); margin: 0.5rem 0 0 1rem; list-style: disc; }
   .charts { display: flex; flex-direction: column; gap: 1.25rem; }
   figcaption { font-weight: 600; margin-bottom: 0.25rem; }
   fieldset { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 1rem; }

@@ -14,6 +14,10 @@ export const money = (cents: number) => dollars.format(cents / 100);
 export const units = (value: number) => Math.round(value).toLocaleString("en-US");
 export const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
+export const VERDICT_LABELS: Record<string, string> = {
+  pass: "Passed", concerns: "Has concerns", block: "Blocked", unreviewed: "Not reviewed",
+};
+
 export function versusWait(cost: number, wait: number | undefined): string {
   if (wait === undefined) return "not available";
   const difference = cost - wait;
