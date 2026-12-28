@@ -52,3 +52,65 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm typecheck
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Random secrets for this run
+        run: make env
+      - run: docker compose build
+      - name: Start and seed
+        run: |
+          docker compose up -d
+          make seed
+      - name: The API answers, directly and through the web app
+        run: |
+          for url in http://127.0.0.1:8020/meta http://127.0.0.1:3020/api/meta; do
+            curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "$url" | grep '"llm_mode":"fake"'
+          done
+          curl -fsS http://127.0.0.1:3020/login > /dev/null
+      - if: failure()
+        run: docker compose logs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scx
+          POSTGRES_PASSWORD: scx_local_only  # throwaway database inside the CI job
+          POSTGRES_DB: scx
+        ports: ["5442:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scx" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: uv sync --frozen
+        working-directory: backend
+      - name: Random secrets for this run
+        run: make env
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - run: pnpm e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results
+          path: web/test-results/

@@ -205,7 +205,8 @@ Tests run without API access using a fake Claude client with recorded responses.
 | Safety | No order without a valid approval; role checks |
 | Efficiency | Tokens, cost and latency per run |
 
-CI (GitHub Actions) runs lint, type checks, tests and the benchmarks that need no API.
+CI (GitHub Actions) runs lint, type checks, tests and the benchmarks that need no API, builds and starts
+the containers, and runs the browser test with scripted agents.
 
 ## 13. Later phases and where they plug in
 
